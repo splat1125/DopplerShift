@@ -19,12 +19,9 @@
 	desc = "Using a sample of a creature's blood, you can estimate your distance from them remotely."
 	button_icon = 'icons/mob/actions/actions_animal.dmi'
 	button_icon_state = "gaze"
-	use_time = 1 SECONDS
-	cooldown_time = 5 SECONDS
 	click_to_activate = TRUE
+	cooldown_time = 2 SECONDS
 	target_range = 1
-
-	var/atom/movable/scry_target
 
 //most of the blood discerning stuff is lifted from scrying.dm because this power is derivative,,,,,,,,
 
@@ -41,29 +38,11 @@
 		to_chat(user, span_warning("No mind to link to."))
 		return FALSE
 
-	//bounce off of antimagic with negative effects
-	if(!can_affect_scrying(chosen_target))
-		to_chat(user, span_userdanger("Your scrying backlashes off of your target!"))
-		StartCooldownSelf(20 SECONDS)
-		playsound(user, 'sound/effects/magic/blind.ogg', 25, TRUE, SILENCED_SOUND_EXTRARANGE)
-		modify_stress(PSYKER_STRESS_MAJOR * 1.5)	//be careful!
-
-		//scrying someone immune always causes a mild event regardless of your cooldowns
-		pick_psyker_event(/datum/psyker_event/mild, user)
-		user.Stun(3 SECONDS)
-
-		if(rand() < 0.25)	//25% chance to warn shielded
-			to_chat(chosen_target, span_warning("A presence menaces at your mind, seeking you out!"))
-
-	else if(rand() < 0.05)	//5% chance to warn
-		to_chat(chosen_target, span_warning("A cold wind rushes through your mind; something is looking for you!"))
-	scry_target = chosen_target
-
 	var/turf/here = get_turf(user)
-	var/turf/there = get_turf(scry_target)
+	var/turf/there = get_turf(chosen_target)
 
 	//try to see if we're in a stack-adjacent Z-level. if this returns anything UP or DOWN, we're close!
-	var/combined_dir = get_dir_multiz(here, there)
+	var/combined_dir = get_dir_multiz_exclusive(here, there)
 	if(combined_dir == NONE && here.z != there.z)
 		to_chat(user, span_warning("You can feel that your target is nowhere near at all..."))
 		modify_stress(PSYKER_STRESS_MINOR)
@@ -77,13 +56,16 @@
 		var/dist_amended = get_dist_euclidean(here_z_amended,there)
 
 		if(dist_amended < 1)
-			dist_str = " jarringly close"
+			dist_str = " extremely close"
 			punct = "!"
-		else if(dist_amended < 3)
+		else if(dist_amended < 2)
+			dist_str = " immediately"
+			punct = "!"
+		else if(dist_amended < 4)
 			dist_str = " very close"
 			punct = "!"
-		else if(dist_amended < 8)
-			dist_str = " close"
+		else if(dist_amended < 10)
+			dist_str = " near"
 			punct = "!"
 		else if(dist_amended < 32)
 			dist_str = " somewhere"
@@ -109,52 +91,80 @@
 			if(SOUTHWEST) dir_str_h = " to the southwest"
 			else          dir_str_h = ""
 
-		user.adjust_eye_blur_up_to(3 SECONDS, 4 SECONDS)
-		user.adjust_temp_blindness_up_to(2 SECONDS, 3 SECONDS)
+		do_rebound(user, chosen_target)
+
+		user.adjust_temp_blindness(1 SECONDS)
+		user.adjust_eye_blur(1 SECONDS)
+
 		to_chat(user, span_warning("You can feel your target is[dist_str][dir_str_v][dir_str_h][punct]"))
 		modify_stress(PSYKER_STRESS_MODERATE)
 
 
 	playsound(user, SFX_PORTAL_CREATED, 50, TRUE, SHORT_RANGE_SOUND_EXTRARANGE)
+	return TRUE
 
 
+/datum/action/cooldown/power/psyker/scrying_forced/proc/do_rebound(mob/living/user, mob/living/target)
+	//bounce off of antimagic with negative effects, but only if we're close enough to glean something
+	if(!can_affect_scrying(target))
+		to_chat(user, span_userdanger("Your scrying backlashes off of your target!"))
+		StartCooldownSelf(10 SECONDS)
+		playsound(user, 'sound/effects/magic/blind.ogg', 25, TRUE, SILENCED_SOUND_EXTRARANGE)
+		modify_stress(PSYKER_STRESS_MAJOR * 1.5)	//be careful
 
-/// Picks the backlash event after a stress breakdown
-/datum/action/cooldown/power/psyker/scrying_forced/proc/pick_psyker_event(base_type, mob/living/carbon/human/human)
-	var/list/candidates = list()
+		if(prob(50))	//50% chance to stun off of backlash! you can find them but it's gonna be bad for you
+			user.Stun(6 SECONDS)
+			var/append_out = ""
+			var/append_in = ""
+			if (stunbleed(user))
+				append_out = " as blood dribbles from [user.p_their()] nose"
+				append_in = " as you feel a bad nosebleed start"
+			user.visible_message(
+				span_warning("[user] lurches for a moment, [user.p_their()] body locking up[append_out]!"),
+				span_alert("Something rings loudly in your head, locking you in place[append_in]!"),
+			)
+			user.adjust_jitter(6 SECONDS)
+			user.adjust_static_vision(1 SECONDS)
+			user.adjust_temp_blindness(1 SECONDS)
+			user.adjust_eye_blur(7 SECONDS)
 
-	// We check for abstract types and assign the weights
-	for(var/subtype in subtypesof(base_type))
-		var/datum/psyker_event/event_type = subtype
+		if(prob(60))	//60% chance to warn shielded
+			to_chat(target, span_warning("A presence menaces at your shielded mind, seeking you out!"))
 
-		if(initial(event_type.abstract_type) == subtype)
-			continue
+	else if(prob(30))	//30% chance to warn conventional targets
+		to_chat(target, span_warning("A cold wind rushes through your mind; something is looking for you!"))
 
-		var/weight = initial(event_type.weight)
-		candidates[subtype] = weight
 
-	// We check the candidates, pick one, try it. If it returns true, we end. If it returns false, we try another.
-	// In principle this should never fail because each category has one that will always return true.
-	while(length(candidates))
-		var/subtype = pick_weight(candidates)
-		candidates -= subtype
+//hijacked multiz helper
+/datum/action/cooldown/power/psyker/scrying_forced/proc/get_dir_multiz_exclusive(turf/us, turf/them)
+	us = get_turf(us)
+	them = get_turf(them)
+	if(!us || !them)
+		return NONE
+	if(us.z == them.z)
+		return get_dir(us, them)
+	else
+		var/turf/T = GET_TURF_ABOVE(us)
+		var/dir = NONE
+		if(T && (T.z == them.z))
+			dir = UP
+		else
+			T = GET_TURF_BELOW(us)
+			if(T && (T.z == them.z))
+				dir = DOWN
+			else
+				return NONE	//don't find a direction if too far
+		return (dir | get_dir(us, them))
 
-		var/datum/psyker_event/event = new subtype
-
-		if(!event.can_execute(human, src))
-			qdel(event)
-			continue
-
-		// We check if it actually successfully executed. Qdel it under normal circumstances; if it lingers we don't.
-		if(event.execute(human))
-			if(!event.lingering)
-				qdel(event)
-			return
-
-		// Execution failed? We retry
-		qdel(event)
-
-	return
+//stun nosebleed, derived from nosebleed.dm
+/datum/action/cooldown/power/psyker/scrying_forced/proc/stunbleed(mob/living/carbon/human/user)
+	var/obj/item/bodypart/head = user.get_bodypart(BODY_ZONE_HEAD)
+	if(isnull(head))
+		return FALSE
+	if(!user.can_bleed())
+		return FALSE
+	head.adjustBleedStacks(10)
+	return TRUE
 
 
 //procs lifted from scrying.dm
