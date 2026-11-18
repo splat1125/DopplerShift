@@ -4,9 +4,9 @@
 */
 
 /datum/power/psyker_power/scrying_forced
-	name = "Forced Scrying"
+	name = "Dowsing"
 	desc = "For a moderate stress cost, allows you to forcibly estimate your distance from a creature regardless of whether they are immune to scrying or not. \
-	Watch out for backlash; scrying-immune subjects will stun you!"
+	Watch out for backlash; scrying-immune targets will cause unpredictable ill effects!"
 	security_record_text = "Subject can psychically estimate people's distances from themselves using blood samples."
 	value = 3
 	magic_flags = POWER_MAGIC_STANDARD | POWER_MAGIC_MENTAL | POWER_MAGIC_SCRYING
@@ -15,20 +15,38 @@
 	required_allow_subtypes = FALSE
 
 /datum/action/cooldown/power/psyker/scrying_forced
-	name = "Forced Scrying"
+	name = "Dowsing"
 	desc = "Using a sample of a creature's blood, you can estimate your distance from them remotely."
-	button_icon = 'icons/mob/actions/actions_animal.dmi'
+	button_icon = 'icons/mob/actions/actions_animal.dmi'	//need me a new icon
 	button_icon_state = "gaze"
 	click_to_activate = TRUE
 	cooldown_time = 2 SECONDS
 	target_range = 1
+
+	var/shielded_messages = list(	"Something menaces at the edge of your mind. As soon as you try to focus on it, it is gone.",
+								"You hear a quiet melody. It's impossible to describe.",
+								"A horrible chill runs down your spine, leaving you tense.",
+								"Something smells like metal and sounds like glass. The scent and sound escape you in an instant.",
+								"You hear something echo behind you. It is not a sound.",
+								"An unseen hand reaches for your shoulder. It never makes contact.",
+								"You spot something in the corner of your vision, but there's nothing there.")
+
+	var/unshielded_messages = list(	"A cold wind rushes through your mind.",
+								"An eerie chill rushes over you.",
+								"You feel like someone is watching you.",
+								"You feel like someone is behind you.",
+								"A shiver crawls up your spine.",
+								"An imperceptible sound graces your mind.",
+								"A presence flits about you invisibly.")
+
+	var/max_resonates = 4	//maximum times a rebounded scry should resonate between target and user
 
 //most of the blood discerning stuff is lifted from scrying.dm because this power is derivative,,,,,,,,
 
 /datum/action/cooldown/power/psyker/scrying_forced/use_action(mob/living/user, atom/target)
 	var/list/dna_samples = get_blood_dna_list_from_target(target)
 	if(!length(dna_samples))
-		to_chat(user, span_warning("You need blood to focus your scrying."))
+		to_chat(user, span_warning("You need blood to focus your dowsing."))
 		return FALSE
 
 	// If your list of dna samples has multiples then my man you gotta clean your samples. Chooses a random one.
@@ -106,16 +124,20 @@
 
 /datum/action/cooldown/power/psyker/scrying_forced/proc/do_rebound(mob/living/user, mob/living/target)
 	//bounce off of antimagic with negative effects, but only if we're close enough to glean something
+	var/notify_message = "A cold wind rushes through your mind."
+	var/picked_index = rand(length(shielded_messages))
 	if(!can_affect_scrying(target))
 		to_chat(user, span_userdanger("Your scrying backlashes off of your target!"))
-		StartCooldownSelf(10 SECONDS)
+		//might need to callback this cooldown, it's being set before the cooldown from the actual use_action is being set & being overridden
+		StartCooldown(10 SECONDS)
 		playsound(user, 'sound/effects/magic/blind.ogg', 25, TRUE, SILENCED_SOUND_EXTRARANGE)
 		modify_stress(PSYKER_STRESS_MAJOR * 1.5)	//be careful
 
-		if(prob(50))	//50% chance to stun off of backlash! you can find them but it's gonna be bad for you
+		if(prob(50))	//50% chance to stun off of backlash! you can find them but it's gonna be bad for you.
 			user.Stun(6 SECONDS)
 			var/append_out = ""
 			var/append_in = ""
+			//nosebleed should have a proc chance with resonate maybe
 			if (stunbleed(user))
 				append_out = " as blood dribbles from [user.p_their()] nose"
 				append_in = " as you feel a bad nosebleed start"
@@ -123,17 +145,36 @@
 				span_warning("[user] lurches for a moment, [user.p_their()] body locking up[append_out]!"),
 				span_alert("Something rings loudly in your head, locking you in place[append_in]!"),
 			)
-			user.adjust_jitter(6 SECONDS)
+			user.adjust_jitter(10 SECONDS)
 			user.adjust_static_vision(1 SECONDS)
 			user.adjust_temp_blindness(1 SECONDS)
-			user.adjust_eye_blur(7 SECONDS)
+			user.adjust_eye_blur(12 SECONDS)
+			if(prob(70))	//if we were stunned, 70% chance to resonate with a callback
+				to_chat(user, span_warning("Something resonates like a bell in your mind as your dowsing link gets shattered!"))
+				to_chat(target, span_warning("You feel like you can hear a bell ringing, but as soon as you focus on it, it's gone..."))
+				addtimer(CALLBACK(src, PROC_REF(_do_rebound), user, target, 0), 6 SECONDS)
 
-		if(prob(60))	//60% chance to warn shielded
-			to_chat(target, span_warning("A presence menaces at your shielded mind, seeking you out!"))
+		else if(prob(60))	//if we're not stunned... 60% chance to warn shielded using one of many messages
+			to_chat(target, span_warning(shielded_messages[picked_index]))
 
-	else if(prob(30))	//30% chance to warn conventional targets
-		to_chat(target, span_warning("A cold wind rushes through your mind; something is looking for you!"))
+	else if(prob(30))	//30% chance to warn conventional targets using one of many messages
+		to_chat(target, span_warning(unshielded_messages[picked_index]))
 
+/datum/action/cooldown/power/psyker/scrying_forced/proc/_do_rebound(mob/living/user, mob/living/target, tick_count)
+	if(QDELETED(user) || QDELETED(target)) //don't do anything if user or target don't exist
+		return
+
+	if(tick_count >= max_resonates)	//each resonation has a chance to cause another, but we shouldn't keep doing this for too long
+		return
+
+	//every time this rebounds, user gains a bit of stress
+	modify_stress(PSYKER_STRESS_MINOR)
+	//need a large variety of things that can happen
+	to_chat(user, span_boldwarning("Resonating...!"))
+
+	if(prob(90))
+		StartCooldown(6 SECONDS)
+		addtimer(CALLBACK(src, PROC_REF(_do_rebound), user, target, tick_count + 1), 6 SECONDS)
 
 //hijacked multiz helper
 /datum/action/cooldown/power/psyker/scrying_forced/proc/get_dir_multiz_exclusive(turf/us, turf/them)
@@ -156,7 +197,7 @@
 				return NONE	//don't find a direction if too far
 		return (dir | get_dir(us, them))
 
-//stun nosebleed, derived from nosebleed.dm
+//nosebleed that comes with stun
 /datum/action/cooldown/power/psyker/scrying_forced/proc/stunbleed(mob/living/carbon/human/user)
 	var/obj/item/bodypart/head = user.get_bodypart(BODY_ZONE_HEAD)
 	if(isnull(head))
