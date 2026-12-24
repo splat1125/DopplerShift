@@ -2,6 +2,12 @@
 //i'd bet pretty much everywhere with a focus on weaponry could make these, provided they know the patterns
 //its just a pretty big investment of infrastructure into something so. almost frivolous!
 
+//antag nonmetallic blades (nanocarbon)
+//they're extremely robust but much worse versus armor than most other antag weapons
+/datum/armor/item_nanocarbon_weapon
+	fire = 25
+	acid = 100
+
 /obj/item/knife/nanocarbon_dagger
 	name = "nanocarbon dagger"
 	desc = "A lightweight, extremely sharp blade made from a monolithic piece of fused and sintered nanocarbon alloy.\
@@ -15,20 +21,22 @@
 	icon_state = "dagger"
 	lefthand_file = 'icons/mob/inhands/equipment/kitchen_lefthand.dmi'
 	righthand_file = 'icons/mob/inhands/equipment/kitchen_righthand.dmi'
-	inhand_icon_state = "knife"
-	worn_icon_state = "knife"
+	inhand_icon_state = "dagger"
+	worn_icon = 'modular_doppler/weaponry/icons/worn/nanocarbon_worn.dmi'
+	worn_icon_state = "dagger"
 	icon_angle = -180
 
 	w_class = WEIGHT_CLASS_SMALL
+	slot_flags = ITEM_SLOT_MASK		//bite it
 
 	//this thing will fuck you up
-	force = 23
-	throwforce = 33
-	wound_bonus = 12
-	exposed_wound_bonus = 25
-	armour_penetration = 15
-	block_chance = 4 		//it's not very good at blocking but you can certainly try to parry with it
-	demolition_mod = 0.50	//don't use it like a sledge man
+	force = 22
+	throwforce = 30
+	wound_bonus = 5			//rip and tear
+	exposed_wound_bonus = 20	//until it is done
+	armour_penetration = 10
+	block_chance = 4 			//it's not very good at blocking but you can certainly try to parry with it
+	demolition_mod = 0.25		//it's too light
 
 	embed_type = /datum/embedding/nanocarbon_dagger
 
@@ -37,14 +45,77 @@
 	throw_range = 9
 
 	custom_materials = list(/datum/material/nanocarbon = SHEET_MATERIAL_AMOUNT * 4)
+	armor_type = /datum/armor/item_nanocarbon_weapon
 	attack_verb_continuous = list("cuts", "lacerates", "chops", "slashes", "rips", "tears")
 	attack_verb_simple = list("cut", "lacerate", "chop", "slash", "rip", "tear")
 
+//don't rotate  via similar methods to a paper plane. this thing is meant to be thrown true
+/obj/item/knife/nanocarbon_dagger/throw_at(atom/target, range, speed, mob/thrower, spin=FALSE, diagonals_first = FALSE, datum/callback/callback, gentle, quickstart = TRUE, throw_type_path = /datum/thrownthing)
+	return ..(target, range, speed, thrower, FALSE, diagonals_first, callback, quickstart = quickstart)
+/obj/item/knife/nanocarbon_dagger/update_icon_state()
+	worn_icon_state = initial(worn_icon_state)
+	if([Check if this thing is in a mask slot!])
+		worn_icon_state += "_mask"
+		break
+	return ..()
+
 /datum/embedding/nanocarbon_dagger
-	pain_mult = 1	//it's too light to do much damage jostling. you are genuinely probably better off leaving it in because of how perfect the blade is
-	impact_pain_mult = 4	//enough to make three daggers deal over 100 damage
-	remove_pain_mult = 8	//even the slightest mis-pull will ruin you
+	pain_mult = 0.5	//it's too light to do much damage jostling. you are genuinely probably better off leaving it in because of how perfect the blade is
+	impact_pain_mult = 2
+	remove_pain_mult = 9	//Bad
 	rip_time = 1 SECONDS //rips out easily
 	embed_chance = 70 //embed city
-	fall_chance = 3
+	fall_chance = 0.5	//i want these to feel like you can/should leave them in!
+	ignore_throwspeed_threshold = TRUE
+
+
+/obj/item/nanocarbon_sword
+	name = "nanocarbon sword"
+	desc = "A lightweight, extremely sharp sword made from a monolithic piece of fused and sintered nanocarbon alloy.\
+	Its handle is wrapped in a soft polymer string and its handguard cradles your digits nicely. There's not a single \
+	piece of metal in this entire thing, but it feels as sturdy as they come. It's wonderful. This'd feel great to throw.\n\
+	The facilities to make blades like this are astonishingly difficult to scrounge together, \
+	requiring extensive heat, pressure, care, and an entrepreneurial spirit that is somehow not \
+	quenched by the use of those very same facilities for ship repairs."
+
+	icon = 'modular_doppler/weaponry/icons/obj/nanocarbon_blades.dmi'
+	icon_state = "sword"
+	lefthand_file = 'icons/mob/inhands/equipment/kitchen_lefthand.dmi'
+	righthand_file = 'icons/mob/inhands/equipment/kitchen_righthand.dmi'
+	inhand_icon_state = "knife"
+	worn_icon_state = "knife"
+	icon_angle = -45
+
+	w_class = WEIGHT_CLASS_NORMAL
+	slot_flags = ITEM_SLOT_BELT | ITEM_SLOT_BACK
+	sharpness = SHARP_EDGED
+
+	//versus unarmored targets this is a total beast
+	force = 26
+	throwforce = 33
+	wound_bonus = 10
+	exposed_wound_bonus = 20
+	armour_penetration = 25
+	block_chance = 22 			//worse at parrying than most
+	demolition_mod = 0.25		//it's too light
+
+	embed_type = /datum/embedding/nanocarbon_sword
+
+	custom_materials = list(/datum/material/nanocarbon = SHEET_MATERIAL_AMOUNT * 8)
+	armor_type = /datum/armor/item_nanocarbon_weapon
+	attack_verb_continuous = list("cuts", "lacerates", "chops", "slashes", "rips", "tears", "stabs", "perforates", "ventilates")
+	attack_verb_simple = list("cut", "lacerate", "chop", "slash", "rip", "tear", "stab", "perforate", "ventilate")
+	block_sound = 'sound/items/weapons/parry.ogg'
+
+//don't rotate
+/obj/item/knife/nanocarbon_sword/throw_at(atom/target, range, speed, mob/thrower, spin=FALSE, diagonals_first = FALSE, datum/callback/callback, gentle, quickstart = TRUE, throw_type_path = /datum/thrownthing)
+	return ..(target, range, speed, thrower, FALSE, diagonals_first, callback, quickstart = quickstart)
+
+/datum/embedding/nanocarbon_sword
+	pain_mult = 1	//hurts little bit
+	impact_pain_mult = 2
+	remove_pain_mult = 13	//you'll need it out eventually.
+	rip_time = 1.5 SECONDS //rips out easily
+	embed_chance = 50 	//pretty prone to it
+	fall_chance = 0.5	//i want these to feel like you can/should leave them in
 	ignore_throwspeed_threshold = TRUE
