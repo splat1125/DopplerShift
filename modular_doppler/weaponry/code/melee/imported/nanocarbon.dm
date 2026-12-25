@@ -27,7 +27,7 @@
 	icon_angle = -180
 
 	w_class = WEIGHT_CLASS_SMALL
-	slot_flags = ITEM_SLOT_MASK		//bite it
+	slot_flags = ITEM_SLOT_MASK | ITEM_SLOT_BELT	//bite it
 
 	//this thing will fuck you up
 	force = 22
@@ -49,14 +49,11 @@
 	attack_verb_continuous = list("cuts", "lacerates", "chops", "slashes", "rips", "tears")
 	attack_verb_simple = list("cut", "lacerate", "chop", "slash", "rip", "tear")
 
-//don't rotate  via similar methods to a paper plane. this thing is meant to be thrown true
-/obj/item/knife/nanocarbon_dagger/throw_at(atom/target, range, speed, mob/thrower, spin=FALSE, diagonals_first = FALSE, datum/callback/callback, gentle, quickstart = TRUE, throw_type_path = /datum/thrownthing)
-	return ..(target, range, speed, thrower, FALSE, diagonals_first, callback, quickstart = quickstart)
 /obj/item/knife/nanocarbon_dagger/update_icon_state()
 	worn_icon_state = initial(worn_icon_state)
 	if(ismob(loc))
 		var/mob/holder = loc
-		if(holder.get_slot_by_item(src) & ITEM_SLOT_MASK)
+		if(holder.get_item_by_slot(ITEM_SLOT_MASK) == src)
 			worn_icon_state += "_mask"
 	return ..()
 
@@ -110,14 +107,11 @@
 	attack_verb_simple = list("cut", "lacerate", "chop", "slash", "rip", "tear", "stab", "perforate", "ventilate")
 	block_sound = 'sound/items/weapons/parry.ogg'
 
-//don't rotate
-/obj/item/knife/nanocarbon_sword/throw_at(atom/target, range, speed, mob/thrower, spin=FALSE, diagonals_first = FALSE, datum/callback/callback, gentle, quickstart = TRUE, throw_type_path = /datum/thrownthing)
-	return ..(target, range, speed, thrower, FALSE, diagonals_first, callback, quickstart = quickstart)
-/obj/item/knife/nanocarbon_sword/update_icon_state()
+/obj/item/nanocarbon_sword/update_icon_state()
 	worn_icon_state = initial(worn_icon_state)
 	if(ismob(loc))
 		var/mob/holder = loc
-		if(holder.get_slot_by_item(src) & ITEM_SLOT_BACK)
+		if(holder.get_item_by_slot(ITEM_SLOT_BACK) == src)
 			worn_icon_state += "_back"
 	return ..()
 /datum/embedding/nanocarbon_sword
