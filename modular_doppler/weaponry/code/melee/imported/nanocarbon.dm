@@ -19,10 +19,10 @@
 
 	icon = 'modular_doppler/weaponry/icons/obj/nanocarbon_blades.dmi'
 	icon_state = "dagger"
-	lefthand_file = 'icons/mob/inhands/equipment/kitchen_lefthand.dmi'
-	righthand_file = 'icons/mob/inhands/equipment/kitchen_righthand.dmi'
+	lefthand_file = 'modular_doppler/weaponry/icons/mob/inhands/nanocarbon_lefthand.dmi'
+	righthand_file = 'modular_doppler/weaponry/icons/mob/inhands/nanocarbon_righthand.dmi'
 	inhand_icon_state = "dagger"
-	worn_icon = 'modular_doppler/weaponry/icons/worn/nanocarbon_worn.dmi'
+	worn_icon = 'modular_doppler/weaponry/icons/mob/worn/nanocarbon_worn.dmi'
 	worn_icon_state = "dagger"
 	icon_angle = -180
 
@@ -54,9 +54,10 @@
 	return ..(target, range, speed, thrower, FALSE, diagonals_first, callback, quickstart = quickstart)
 /obj/item/knife/nanocarbon_dagger/update_icon_state()
 	worn_icon_state = initial(worn_icon_state)
-	if([Check if this thing is in a mask slot!])
-		worn_icon_state += "_mask"
-		break
+	if(ismob(loc))
+		var/mob/holder = loc
+		if(holder.get_slot_by_item(src) & ITEM_SLOT_MASK)
+			worn_icon_state += "_mask"
 	return ..()
 
 /datum/embedding/nanocarbon_dagger
@@ -80,10 +81,12 @@
 
 	icon = 'modular_doppler/weaponry/icons/obj/nanocarbon_blades.dmi'
 	icon_state = "sword"
-	lefthand_file = 'icons/mob/inhands/equipment/kitchen_lefthand.dmi'
-	righthand_file = 'icons/mob/inhands/equipment/kitchen_righthand.dmi'
-	inhand_icon_state = "knife"
-	worn_icon_state = "knife"
+	inhand_x_dimension = 64
+	lefthand_file = 'modular_doppler/weaponry/icons/mob/inhands/nanocarbon_lefthand_64.dmi'
+	righthand_file = 'modular_doppler/weaponry/icons/mob/inhands/nanocarbon_righthand_64.dmi'
+	inhand_icon_state = "sword"
+	worn_icon = 'modular_doppler/weaponry/icons/mob/worn/nanocarbon_worn.dmi'
+	worn_icon_state = "sword"
 	icon_angle = -45
 
 	w_class = WEIGHT_CLASS_NORMAL
@@ -110,10 +113,16 @@
 //don't rotate
 /obj/item/knife/nanocarbon_sword/throw_at(atom/target, range, speed, mob/thrower, spin=FALSE, diagonals_first = FALSE, datum/callback/callback, gentle, quickstart = TRUE, throw_type_path = /datum/thrownthing)
 	return ..(target, range, speed, thrower, FALSE, diagonals_first, callback, quickstart = quickstart)
-
+/obj/item/knife/nanocarbon_sword/update_icon_state()
+	worn_icon_state = initial(worn_icon_state)
+	if(ismob(loc))
+		var/mob/holder = loc
+		if(holder.get_slot_by_item(src) & ITEM_SLOT_BACK)
+			worn_icon_state += "_back"
+	return ..()
 /datum/embedding/nanocarbon_sword
 	pain_mult = 1	//hurts little bit
-	impact_pain_mult = 2
+	impact_pain_mult = 4
 	remove_pain_mult = 13	//you'll need it out eventually.
 	rip_time = 1.5 SECONDS //rips out easily
 	embed_chance = 50 	//pretty prone to it
